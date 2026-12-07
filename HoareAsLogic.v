@@ -239,8 +239,21 @@ Qed.
 Theorem provable_true_post : forall c P,
     derivable P c True.
 Proof.
-  (* FILL IN HERE *) Admitted.
-
+  (* FILL IN HERE *) 
+  intros c.
+  induction c; intros P.
+  - eapply H_Consequence_post. constructor.
+    intros st H. apply I.
+  - eapply H_Consequence_pre. apply H_Asgn.
+    intros st H. apply I.
+  - eapply H_Seq. apply IHc2. apply IHc1.
+  - eapply H_If. apply IHc1. apply IHc2.
+  - eapply H_Consequence_post. 
+    eapply H_Consequence_pre with {{True}}.
+    apply H_While.
+    apply IHc. intros st H. apply I.
+    intros st H. apply I.
+Qed. 
 (** [] *)
 
 (** **** Exercise: 3 stars, standard (provable_false_pre) *)
@@ -251,7 +264,17 @@ Proof.
 Theorem provable_false_pre : forall c Q,
     derivable False c Q.
 Proof.
-  (* FILL IN HERE *) Admitted.
+  (* FILL IN HERE *)
+  induction c; intros Q.
+  - eapply H_Consequence_pre. constructor. intros st F. exfalso. apply F.
+  - eapply H_Consequence_pre. constructor. intros st F. exfalso. apply F.
+  - eapply H_Seq. apply IHc2. apply IHc1.
+  - eapply H_If; eapply H_Consequence_pre. apply IHc1. intros st H. destruct H. assumption.
+    apply IHc2. intros st H. destruct H. assumption.
+  - eapply H_Consequence_post. eapply H_While. eapply H_Consequence_pre. apply IHc.
+    intros st H. destruct H. assumption.
+    intros st H. simpl in *. destruct H. exfalso. assumption.
+Qed.
 
 (** [] *)
 
@@ -289,7 +312,27 @@ Proof.
 Theorem hoare_sound : forall P c Q,
   derivable P c Q -> valid P c Q.
 Proof.
-  (* FILL IN HERE *) Admitted.
+  (* FILL IN HERE *) 
+  intros P c Q H.
+  unfold valid.
+  induction H; intros st st' H' H''; inversion H'; subst; try assumption; try discriminate.
+  - apply (IHderivable1 st'0). assumption. apply (IHderivable2 st). assumption. assumption.
+  - apply (IHderivable1 st). assumption. split. assumption. simpl. assumption.
+  - apply (IHderivable2 st). assumption. split. assumption. simpl. intros H'''. congruence.
+  - split. assumption. intros H'''. congruence.
+  - clear H2 H3 H6 st'0. remember (<{while b do c end}>) as loopdef.
+    induction H'; try discriminate.
+    + inversion Heqloopdef. subst. split. assumption. simpl. intros H'''. congruence.
+    + inversion Heqloopdef. subst. clear IHH'1. apply IHH'2. reflexivity. clear IHH'2.
+      clear Heqloopdef. apply (IHderivable st). assumption. split; assumption.
+  - apply q. apply (IHderivable st'). assumption. apply p. assumption.
+  - apply q. apply (IHderivable st). assumption. apply p. assumption.
+  - apply q. apply (IHderivable st). assumption. apply p. assumption.
+  - apply q. apply (IHderivable st). assumption. apply p. assumption.
+  - apply q. apply (IHderivable st). assumption. apply p. assumption.
+  - apply q. apply (IHderivable st'). assumption. apply p. assumption.
+  - apply q. apply (IHderivable st). assumption. apply p. assumption.
+Qed.
 (** [] *)
 
 (** The proof of completeness is more challenging.  To carry out the
@@ -334,7 +377,11 @@ Proof. eauto. Qed.
 Lemma wp_seq : forall P Q c1 c2,
     derivable P c1 (wp c2 Q) -> derivable (wp c2 Q) c2 Q -> derivable P <{c1; c2}> Q.
 Proof.
-  (* FILL IN HERE *) Admitted.
+  (* FILL IN HERE *) 
+  intros P Q c1 c2 H1 H2.
+  eapply H_Seq.
+  apply H2. apply H1.
+Qed.
 
 (** [] *)
 
@@ -347,7 +394,15 @@ Proof.
 Lemma wp_invariant : forall b c Q,
     valid ({{$(wp <{while b do c end}> Q) /\ b}}) c (wp <{while b do c end}> Q).
 Proof.
-  (* FILL IN HERE *) Admitted.
+  (* FILL IN HERE *) 
+  intros b c Q.
+  intros st st' H H'. destruct H'. intros st'' H''.
+  assert (st =[while b do c end]=> st'').
+  { apply (E_WhileTrue st st' st''); try assumption. }
+  clear H''. clear H. clear st'.
+  apply H0.
+  apply H2.
+Qed.
 
 (** [] *)
 
@@ -364,16 +419,42 @@ Proof.
       {https://www.ps.uni-saarland.de/courses/sem-ws11/script/Hoare.html}
 *)
 
+Print valid.
+
 Theorem hoare_complete: forall P c Q,
   valid P c Q -> derivable P c Q.
 Proof.
   unfold valid. intros P c. generalize dependent P.
   induction c; intros P Q HT.
-  (* FILL IN HERE *) Admitted.
+  (* FILL IN HERE *) 
+  - eapply H_Consequence_pre. constructor. intros st.
+    apply HT. constructor.
+  - eapply H_Consequence_pre. constructor. intros st.
+    unfold assertion_sub.
+    apply HT. constructor. reflexivity.
+  - apply wp_seq.
+    + apply IHc1. intros st st' H H' st'' H''. apply HT with st.
+      eapply E_Seq. apply H. assumption. assumption.
+    + apply IHc2. intros st st' H H'. unfold wp in H'. apply H'. assumption.
+  - apply H_If.
+    + apply IHc1. intros st st' H H'. destruct H'. apply HT with st. 
+      apply E_IfTrue. simpl in H1. assumption. assumption. assumption.
+    + apply IHc2. intros st st' H H'. destruct H'. simpl in *.
+      apply HT with st. apply E_IfFalse. unfold not in H1.
+      destruct (beval st b). exfalso. apply H1. reflexivity. reflexivity.
+      assumption. assumption.
+  - apply (H_Consequence_pre _ _ (wp <{while b do c end}> Q)).
+    + eapply H_Consequence_post. apply H_While.
+      * apply IHc. intros st st' H H'. remember wp_invariant as invar.
+        unfold valid in invar.
+        apply invar with (st := st); assumption.
+      * intros st H. simpl in H. destruct H. unfold wp in H. apply H. 
+        apply E_WhileFalse. destruct (beval st b). exfalso. apply H0. reflexivity.
+        reflexivity.
+    + intros st H st' H'. apply HT with st; assumption.
+Qed.
 
-(** [] *)
-
-
+(** [] **)
 (* ################################################################# *)
 (** * Postscript: Decidability *)
 
