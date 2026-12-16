@@ -203,7 +203,13 @@ Hint Unfold stuck : core.
 Example some_term_is_stuck :
   exists t, stuck t.
 Proof.
-  (* FILL IN HERE *) Admitted.
+  exists (scc tru).
+  split.
+  - intros H. destruct H. inversion H. subst. inversion H1.
+  - intros H. inversion H. 
+    + inversion H0.
+    + inversion H0. inversion H2.
+Qed.
 (** [] *)
 
 (** However, although values and normal forms are _not_ the same in this
@@ -216,7 +222,29 @@ Proof.
 Lemma value_is_nf : forall t,
   value t -> step_normal_form t.
 Proof.
-  (* FILL IN HERE *) Admitted.
+  intros t val.
+  destruct val; intros H'.
+  - inversion H; subst.
+    + inversion H'. inversion H0.
+    + inversion H'. inversion H0.
+  (*     
+  induction on t
+  - induction t; destruct H'.
+    + inversion H0.
+    + inversion H0.
+    + inversion H.
+    + inversion H0.
+    + inversion H. subst. apply IHt.
+      * assumption.
+      * inversion H0. subst. eexists. apply H3.
+    + inversion H.
+    + inversion H. 
+  *)
+  (* induction on val *)
+  - induction H; destruct H'.
+    + inversion H.
+    + apply IHnvalue. inversion H0. eexists. apply H2.
+Qed.
 
 (** (Hint: You will reach a point in this proof where you need to
     use an induction to reason about a term that is known to be a
@@ -226,6 +254,12 @@ Proof.
     is quite a bit shorter than the other.  For the sake of the
     exercise, try to complete the proof both ways.)
 
+    for the reason to show the diffrent payload, I'm not using some tactic
+    except ; subst(intros ...) 
+    (using try solve_by_invert (or more, solve_by_inverts x) will make 
+    induction on t very short (if induction at first, even shorter than
+    induction on val))
+
     [] *)
 
 (** **** Exercise: 3 stars, standard, optional (step_deterministic)
@@ -233,10 +267,55 @@ Proof.
     Use [value_is_nf] to show that the [step] relation is also
     deterministic. *)
 
+(* specialize value_is_nf to reduce some replicated works below *)
+Lemma nvalue_is_nf: forall t,
+  nvalue t -> step_normal_form t.
+Proof.
+  intros t H.
+  apply value_is_nf.
+  right. assumption.
+Qed.
+
 Theorem step_deterministic:
   deterministic step.
 Proof with eauto.
-  (* FILL IN HERE *) Admitted.
+  (* FILL IN HERE *) 
+  intros x y1 y2 H1 H2.
+  generalize dependent y2.
+  induction H1; intros y2 H2.
+  - inversion H2.
+    + reflexivity.
+    + inversion H4.
+  - inversion H2.
+    + reflexivity.
+    + inversion H4.
+  - inversion H2; subst.
+    + inversion H1.
+    + inversion H1.
+    + apply IHstep in H5. subst. reflexivity.
+  - inversion H2; subst. apply IHstep in H0. subst. reflexivity.
+  - inversion H2. 
+    + reflexivity.
+    + inversion H0.
+  - apply nvalue_is_nf in H.
+    inversion H2; subst.
+    + reflexivity.
+    + exfalso. apply H. inversion H1. subst. eexists. apply H3.
+  - inversion H2; subst.
+    + inversion H1.
+    + apply nvalue_is_nf in H0. exfalso. apply H0. inversion H1. eauto.
+    + apply IHstep in H0. subst. reflexivity.
+  - inversion H2.
+    + reflexivity.
+    + inversion H0.
+  - inversion H2.
+    + reflexivity.
+    + subst. apply nvalue_is_nf in H. inversion H1. exfalso. eauto.
+  - inversion H2; subst.
+    + inversion H1.
+    + apply nvalue_is_nf in H0. inversion H1. exfalso. apply H0. eauto.
+    + apply IHstep in H0. subst. reflexivity.
+Qed.
 (** [] *)
 
 (* ================================================================= *)
@@ -353,7 +432,9 @@ Example succ_hastype_nat__hastype_nat : forall t,
   <{ |--  succ t \in Nat }> ->
   <{ |-- t \in Nat }>.
 Proof.
-  (* FILL IN HERE *) Admitted.
+  (* FILL IN HERE *) 
+  intros t H. inversion H. assumption.
+Qed.
 (** [] *)
 
 (* ----------------------------------------------------------------- *)
@@ -414,8 +495,23 @@ Proof.
     + (* t1 can take a step *)
       destruct H as [t1' H1].
       exists <{ if t1' then t2 else t3 }>. auto.
-  (* FILL IN HERE *) Admitted.
-(** [] *)
+  - (* T_Succ *)
+    destruct IHHT.
+    + left. right. constructor. apply (nat_canonical _ HT) in H. auto.
+    + right. destruct H. exists <{succ x}>. constructor. assumption.
+  - (* T_Pred *)
+    destruct IHHT.
+    + apply (nat_canonical _ HT) in H. inversion H.
+      * right. exists <{0}>. constructor.
+      * right. exists t. constructor. apply H0.
+    + destruct H. right. exists <{pred x}>. constructor. assumption.
+  - (* T_IsZero *)
+    destruct IHHT.
+    + apply (nat_canonical _ HT) in H. inversion H.
+      * right. exists <{true}>. constructor.
+      * right. exists <{false}>. constructor. apply H0.
+    + right. destruct H. exists <{iszero x}>. constructor. assumption.
+Qed.
 
 (** **** Exercise: 3 stars, advanced, optional (finish_progress_informal)
 
@@ -482,8 +578,14 @@ Proof.
       + (* ST_IfFalse *) assumption.
       + (* ST_If *) apply T_If; try assumption.
         apply IHHT1; assumption.
-    (* FILL IN HERE *) Admitted.
-(** [] *)
+    - inversion HE. subst. constructor. apply IHHT in H0. assumption.
+    - inversion HE; subst.
+      + constructor.
+      + inversion HT. assumption.
+      + constructor. apply IHHT in H0. assumption.
+    - inversion HE; try constructor.
+      auto.
+Qed.
 
 (** **** Exercise: 3 stars, advanced, optional (finish_preservation_informal)
 
@@ -533,7 +635,14 @@ Theorem preservation' : forall t t' T,
   t --> t' ->
   <{ |-- t' \in T }>.
 Proof with eauto.
-  (* FILL IN HERE *) Admitted.
+  intros t t' T H H'.
+  generalize dependent T.
+  induction H'; intros T H'';
+  try (inversion H''; auto).
+  subst.
+  inversion H1. subst.
+  assumption.
+Qed.
 (** [] *)
 
 (** The preservation theorem is often called _subject reduction_,
@@ -578,11 +687,15 @@ Qed.
 *)
 
 Theorem subject_expansion:
-  (forall t t' T, t --> t' /\ <{ |-- t' \in T }> -> <{ |-- t \in T }>)
-  \/
-  ~ (forall t t' T, t --> t' /\ <{ |-- t' \in T }> -> <{ |-- t \in T }>).
+  ~(forall t t' T, t --> t' /\ <{ |-- t' \in T }> -> <{ |-- t \in T }>).
 Proof.
-  (* FILL IN HERE *) Admitted.
+  intros H.
+  specialize H with <{if true then true else 0}> <{true}> Bool.
+  assert (<{ if true then true else 0 }> --> <{ true }> /\ <{ |-- true \in Bool }>).
+  { split; try constructor. }
+  apply H in H0.
+  inversion H0. subst. inversion H7.
+Qed.
 (** [] *)
 
 (** **** Exercise: 2 stars, standard (variation1)
@@ -598,11 +711,12 @@ Proof.
    else "becomes false." If a property becomes false, give a
    counterexample.
       - Determinism of [step]
-            (* FILL IN HERE *)
+        remains true
       - Progress
-            (* FILL IN HERE *)
+        becomse false
+        <{ Succ true}> is not a value, can't reduce too (true --> nothing)
       - Preservation
-            (* FILL IN HERE *)
+        remains true
 *)
 (* Do not modify the following line: *)
 Definition manual_grade_for_variation1 : option (nat*string) := None.
@@ -617,7 +731,8 @@ Definition manual_grade_for_variation1 : option (nat*string) := None.
 
    Which of the above properties become false in the presence of
    this rule?  For each one that does, give a counter-example.
-            (* FILL IN HERE *)
+      Determinism become false : if true then 1 else 2 can reduce to either 1 or 2
+      Progress and Preservation keeps true
 *)
 (* Do not modify the following line: *)
 Definition manual_grade_for_variation2 : option (nat*string) := None.
@@ -633,7 +748,9 @@ Definition manual_grade_for_variation2 : option (nat*string) := None.
 
    Which of the above properties become false in the presence of
    this rule?  For each one that does, give a counter-example.
-            (* FILL IN HERE *)
+    Determinism become false: 
+    if true then pred (succ 1) else 0 can reduce to either pred (succ 1) or if true then succ1 else 0
+    Progress and Preservation keeps true
 *)
 (** [] *)
 
@@ -646,7 +763,7 @@ Definition manual_grade_for_variation2 : option (nat*string) := None.
 
    Which of the above properties become false in the presence of
    this rule?  For each one that does, give a counter-example.
-(* FILL IN HERE *)
+   All keeps true
 *)
 (** [] *)
 
@@ -659,7 +776,15 @@ Definition manual_grade_for_variation2 : option (nat*string) := None.
 
    Which of the above properties become false in the presence of
    this rule?  For each one that does, give a counter-example.
-(* FILL IN HERE *)
+    Determinism keeps true
+    Progress becomse false: if 0 then true else false
+    Preservation become false: pred (succ 0@Nat) can reduce to 0@Bool 
+    (
+      this counter-example is false
+      it can reduce to 0
+      and we can give 0 is Nat
+      so preservation keeps true
+    )
 *)
 (** [] *)
 
@@ -672,7 +797,9 @@ Definition manual_grade_for_variation2 : option (nat*string) := None.
 
    Which of the above properties become false in the presence of
    this rule?  For each one that does, give a counter-example.
-(* FILL IN HERE *)
+    Determinism keeps true
+    Progress keeps true
+    Preservation become flase: pred (pred 0)@Nat ->  (pred 0)@Bool
 *)
 (** [] *)
 
@@ -694,7 +821,7 @@ Definition manual_grade_for_variation2 : option (nat*string) := None.
     be undefined, rather than being defined to be [0].  Can we
     achieve this simply by removing the rule from the definition of
     [step]?  Would doing so create any problems elsewhere?
-
+    it will make Progress false
 (* FILL IN HERE *)
 *)
 (* Do not modify the following line: *)
@@ -707,9 +834,25 @@ Definition manual_grade_for_remove_pred0  : option (nat*string) := None.
     State appropriate analogs of the progress and preservation
     properties. (You do not need to prove them.)
 
+    Theorem Progress: forall t T,
+    <{ |- t \in T}> -> value t \/ exists t', t ==> t',
+    
+    Theorem Preservation: forall t t',
+    <{|- t \in T}> -> t ==> t' -> <{|- t' \in T|}>
+
     Can you see any limitations of either of your properties?  Do they
     allow for nonterminating programs?  Why might we prefer the
     small-step semantics for stating preservation and progress?
+
+    If allow a nonterminating programs, then Progress may not hold,
+    because you can't give a t'
+    for the preservation, those unterminating t may have type, but 
+    can't give an t ==> t', so the preservation may lose its means
+    even if it not allow
+    do such thing will make proof hard, to find a t' which is after smallstep
+    is simpler than from the bigstep
+    also, it may lose some information
+    for example in Progress, many language may also leads to value t'
 
 (* FILL IN HERE *)
 *)
