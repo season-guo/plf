@@ -512,18 +512,60 @@ where "'[' x ':=' s ']' t" := (subst x s t) (in custom stlc_tm).
     constructors and prove that the relation you've defined coincides
     with the function given above. *)
 
+Print tm.
+
 Inductive substi (s : tm) (x : string) : tm -> tm -> Prop :=
   | s_var1 :
       substi s x (tm_var x) s
-  (* FILL IN HERE *)
+  | s_var2 : forall y,
+      x <> y ->
+      substi s x (tm_var y) (tm_var y)
+  | s_app : forall f a f' a',
+      substi s x f f' -> substi s x a a' ->
+      substi s x (tm_app f a) (tm_app f' a')
+  | s_abs1 : forall tp inner,
+      substi s x (tm_abs x tp inner) (tm_abs x tp inner)
+  | s_abs2 : forall y tp inner inner',
+      x <> y ->
+      substi s x inner inner' ->
+      substi s x (tm_abs y tp inner) (tm_abs y tp inner')
+  | s_true : 
+    substi s x tm_true tm_true
+  | s_false : 
+    substi s x tm_false tm_false
+  | s_if : forall cond cond' th th' el el',
+    substi s x cond cond' ->
+    substi s x th th' ->
+    substi s x el el' ->
+    substi s x (tm_if cond th el) (tm_if cond' th' el')
 .
 
 Hint Constructors substi : core.
 
+Search (String.eqb _ _  = true <-> _ = _).
+
 Theorem substi_correct : forall s x t t',
   <{ [x:=s]t }> = t' <-> substi s x t t'.
 Proof.
-  (* FILL IN HERE *) Admitted.
+  intros s x t t'. split; intros H.
+  - generalize dependent t'.
+    generalize dependent x.
+    generalize dependent s.
+    induction t; intros s' x t' H; simpl in *; subst; try auto.
+    + destruct (String.eqb x s) eqn:Eq.
+      * rewrite eqb_eq in Eq. subst. constructor.
+      * rewrite eqb_neq in Eq. subst. constructor. assumption.
+    + destruct (String.eqb x s) eqn:Eq.
+      * rewrite eqb_eq in Eq. subst. constructor.
+      * rewrite eqb_neq in Eq. auto.
+  - induction H; try auto; simpl.
+    + rewrite String.eqb_refl. reflexivity.
+    + rewrite <- String.eqb_neq in H. rewrite H. auto.
+    + rewrite IHsubsti1. rewrite IHsubsti2. reflexivity.
+    + rewrite String.eqb_refl. reflexivity.
+    + rewrite <- String.eqb_neq in H. rewrite H. rewrite IHsubsti. reflexivity.
+    + rewrite IHsubsti1. rewrite IHsubsti2. rewrite IHsubsti3. reflexivity.
+Qed.
 (** [] *)
 
 (* ================================================================= *)
@@ -724,13 +766,19 @@ Lemma step_example5 :
        <{idBBBB idBB idB}>
   -->* idB.
 Proof.
-  (* FILL IN HERE *) Admitted.
+  eapply multi_step.
+  - apply ST_App1. auto.
+  - eapply multi_step. 
+    + apply ST_AppAbs. auto.
+    + apply multi_refl.
+Qed.
 
 Lemma step_example5_with_normalize :
        <{idBBBB idBB idB}>
   -->* idB.
 Proof.
-  (* FILL IN HERE *) Admitted.
+  normalize.
+Qed.
 (** [] *)
 
 (* ################################################################# *)
@@ -894,7 +942,12 @@ Example typing_example_2_full :
           (y (y x)) \in
     Bool -> (Bool -> Bool) -> Bool }>.
 Proof.
-  (* FILL IN HERE *) Admitted.
+  apply T_Abs. apply T_Abs. apply (T_App Ty_Bool Ty_Bool). 
+  - apply T_Var. simpl. reflexivity.
+  - apply (T_App Ty_Bool Ty_Bool). 
+    + apply T_Var. reflexivity.
+    + apply T_Var. reflexivity.
+Qed.
 (** [] *)
 
 (** **** Exercise: 2 stars, standard (typing_example_3)
@@ -916,7 +969,13 @@ Example typing_example_3 :
                (y (x z)) \in
       T }>.
 Proof.
-  (* FILL IN HERE *) Admitted.
+  exists <{{ (Bool -> Bool) -> (Bool -> Bool) -> Bool -> Bool }}>.
+  repeat apply T_Abs. eapply T_App.
+  - apply T_Var. reflexivity.
+  - eapply T_App.
+    + apply T_Var. reflexivity.
+    + apply T_Var. reflexivity.
+Qed.
 (** [] *)
 
 (** We can also show that some terms are _not_ typable.  For example,
@@ -958,7 +1017,18 @@ Example typing_nonexample_3 :
       <{ empty |--
           \x:S, x x \in T }>).
 Proof.
-  (* FILL IN HERE *) Admitted.
+  intros H. destruct H. destruct H.
+  inversion H. subst. clear H. 
+  inversion H5. subst. clear H5.
+  inversion H2. subst. clear H2.
+  inversion H1. subst.
+  inversion H4. subst. clear H4.
+  rewrite H1 in H2. clear H1.
+  inversion H2. clear H2. 
+  induction T2.
+  - discriminate.
+  - inversion H0. subst. apply IHT2_1. apply H1.
+Qed.
 (** [] *)
 
 End STLC.
