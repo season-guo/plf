@@ -146,7 +146,17 @@ Theorem progress' : forall t T,
 Proof.
   intros t.
   induction t; intros T Ht; auto.
-  (* FILL IN HERE *) Admitted.
+  - inversion Ht. subst. inversion H1.
+  - inversion Ht. subst. apply IHt1 in H2 as H3. apply IHt2 in H4 as H5. destruct H3.
+    + apply (canonical_forms_fun _ _ _ H2) in H. destruct H. destruct H. destruct H5. 
+      * right. subst. eauto.
+      * right. subst.  destruct H0. eexists. eapply ST_App2; eauto.
+    + right. destruct H. eauto.
+  - right. inversion Ht. subst.
+    apply IHt1 in H3 as H4. destruct H4. 
+    + apply (canonical_forms_bool _ H3) in H. destruct H; subst; eauto.
+    + destruct H. eauto.
+Qed.
 (** [] *)
 
 (* ################################################################# *)
@@ -331,8 +341,16 @@ Proof.
   intros Gamma x U t v T Ht Hv.
   remember (x |-> U; Gamma) as Gamma'.
   generalize dependent Gamma.
-  induction Ht; intros Gamma' G; simpl; eauto.
- (* FILL IN HERE *) Admitted.
+  induction Ht; intros Gamma' G; simpl; eauto; subst.
+  - destruct (String.eqb x x0) eqn:Eq.
+    + apply eqb_eq in Eq. subst. apply weakening_empty. rewrite update_eq in H. 
+      inversion H. subst. auto.
+    + apply eqb_neq in Eq. rewrite (update_neq _ _ x0 x _ Eq) in H. constructor. auto.
+  - destruct (String.eqb x x0) eqn:Eq.
+    + apply eqb_eq in Eq. subst. rewrite update_shadow in Ht. rewrite update_shadow in IHHt.
+      constructor. assumption.
+    + apply eqb_neq in Eq. constructor. apply IHHt. rewrite update_permute; auto. 
+Qed.
 (** [] *)
 
 (* ================================================================= *)
@@ -421,9 +439,17 @@ Theorem not_subject_expansion:
   exists t t' T, t --> t' /\ <{ empty |-- t' \in T }> /\ ~ <{ empty |-- t \in T }>.
 Proof.
   (* Note: Write "exists <{ ... }>" to use STLC term notation and
-     exists <{{ ... }}> to use STCL type notation.
+     exists <{{ ... }}> to use STLC type notation.
    *)
-  (* FILL IN HERE *) Admitted.
+  exists <{ if true then true else <{ \x:Bool, x }> }>.
+  exists <{ true }>. 
+  exists <{{ Bool }}>.
+  split.
+  - constructor.
+  - split.
+    + constructor.
+    + intros H. inversion H. subst. inversion H7.
+Qed.
 
 (* Do not modify the following line: *)
 Definition manual_grade_for_subject_expansion_stlc : option (nat*string) := None.
@@ -448,7 +474,11 @@ Proof.
   intros t t' T Hhas_type Hmulti. unfold stuck.
   intros [Hnf Hnot_val]. unfold normal_form in Hnf.
   induction Hmulti.
-  (* FILL IN HERE *) Admitted.
+  - apply progress in Hhas_type. destruct Hhas_type; auto.
+  - apply progress in Hhas_type as H'. destruct H'.
+    + inversion H0; subst; try solve_by_invert.
+    + destruct H0. apply IHHmulti; try assumption. apply (preservation x0 _); assumption.
+Qed.
 (** [] *)
 
 (* ################################################################# *)
@@ -464,7 +494,17 @@ Theorem unique_types : forall Gamma e T T',
   <{ Gamma |-- e \in T' }> ->
   T = T'.
 Proof.
-  (* FILL IN HERE *) Admitted.
+  intros Gamma e. generalize dependent Gamma.
+  induction e; intros Gamma T T' H1 H2.
+  - inversion H1. inversion H2. subst. rewrite H3 in H7. inversion H7. reflexivity.
+  - inversion H1. inversion H2. subst. apply (IHe2 _ _ _ H6) in H12. apply (IHe1 _ _ _ H4) in H10.
+    subst. inversion H10. subst. reflexivity.
+  - inversion H1. inversion H2. subst. apply (IHe _ _ _ H6) in H12. subst. reflexivity.
+  - inversion H1. inversion H2. reflexivity.
+  - inversion H1. inversion H2. reflexivity.
+  - inversion H1. inversion H2. subst. apply (IHe1 _ _ _ H5) in H13. apply (IHe2 _ _ _ H7) in H15.
+    apply (IHe3 _ _ _ H8) in H16. subst. reflexivity.
+Qed.
 (** [] *)
 
 (* ################################################################# *)
@@ -593,7 +633,9 @@ Proof.
   generalize dependent T.
   induction H as [| | |y T1 t1 H H0 IHappears_free_in| | |];
          intros; try solve [inversion H0; eauto].
-  (* FILL IN HERE *) Admitted.
+  inversion H1. subst. apply IHappears_free_in in H7. destruct H7.
+  exists x0. rewrite (update_neq _ _ _ _ _ H) in H2. assumption.
+Qed.
 (** [] *)
 
 (** From the [free_in_context] lemma, it immediately follows that any
@@ -605,7 +647,10 @@ Corollary typable_empty__closed : forall t T,
     <{ empty |-- t \in T }> ->
     closed t.
 Proof.
-  (* FILL IN HERE *) Admitted.
+  intros t T H1 s H2.
+  apply (free_in_context _ _ _ _ H2) in H1. destruct H1. 
+  inversion H.
+Qed.
 (** [] *)
 
 (** Finally, we establish _context_invariance_.  It is useful in cases
@@ -667,7 +712,16 @@ Proof.
   intros.
   generalize dependent Gamma'.
   induction H as [| ? x0 ????? | | | |]; intros; auto.
-  (* FILL IN HERE *) Admitted.
+  - specialize H0 with x0. constructor. rewrite <- H. symmetry. apply H0. constructor.
+  - constructor. apply IHhas_type. intros x1 H1.
+    destruct (String.eqb x0 x1) eqn:Eq.
+    + rewrite eqb_eq in Eq. subst. rewrite update_eq. rewrite update_eq. reflexivity.
+    + rewrite eqb_neq in Eq. repeat rewrite (update_neq _ _ _ _ _ Eq).
+      apply H0. constructor; assumption. 
+  - apply T_App with T2. 
+    + apply IHhas_type1. intros x0 H2. apply H1. constructor. assumption.
+    + apply IHhas_type2. intros x0 H2. apply H1. eapply afi_app2. assumption. 
+Qed.
 (** [] *)
 
 (** The context invariance lemma can actually be used in place of the
@@ -684,7 +738,15 @@ Proof.
     preservation theorems for the simply typed lambda-calculus (as Rocq
     theorems).  You can write [Admitted] for the proofs. *)
 
-(* FILL IN HERE *)
+Theorem progress'': forall t ty,
+  <{ empty |-- t \in ty }> -> value t \/ exists t', t --> t'.
+Proof. Admitted.
+
+Theorem preservation'': forall t Gamma ty t',
+  <{ Gamma |-- t \in ty }> ->
+  t --> t' ->
+  <{ Gamma |-- t' \in ty }>.
+Proof. Admitted.
 
 (* Do not modify the following line: *)
 Definition manual_grade_for_progress_preservation_statement : option (nat*string) := None.
@@ -708,11 +770,11 @@ and the following typing rule:
     false, give a counterexample.
 
       - Determinism of [step]
-(* FILL IN HERE *)
+        becomes false, \b: bool, b true --> either zap or true
       - Progress
-(* FILL IN HERE *)
+        remains true (in fact even stronger, all t can reduce to zap unlimitedly)
       - Preservation
-(* FILL IN HERE *)
+        remains true
 *)
 
 (* Do not modify the following line: *)
@@ -736,11 +798,11 @@ Definition manual_grade_for_stlc_variation1 : option (nat*string) := None.
     false, give a counterexample.
 
       - Determinism of [step]
-(* FILL IN HERE *)
+        becomse false
       - Progress
-(* FILL IN HERE *)
+        remains true
       - Preservation
-(* FILL IN HERE *)
+        becomse false, lambda tp -> true tp (foo)
 *)
 
 (* Do not modify the following line: *)
@@ -756,11 +818,11 @@ Definition manual_grade_for_stlc_variation2 : option (nat*string) := None.
     false, give a counterexample.
 
       - Determinism of [step]
-(* FILL IN HERE *)
+      remains true
       - Progress
-(* FILL IN HERE *)
+      becomes false, (if true then \x, x else \x, x) x can not reduce
       - Preservation
-(* FILL IN HERE *)
+      remains true
 *)
 
 (* Do not modify the following line: *)
@@ -781,11 +843,11 @@ Definition manual_grade_for_stlc_variation3 : option (nat*string) := None.
     false, give a counterexample.
 
       - Determinism of [step]
-(* FILL IN HERE *)
+      becomse false (if true then false else true) -> either true or false
       - Progress
-(* FILL IN HERE *)
+        remains true 
       - Preservation
-(* FILL IN HERE *)
+      becomse false, (if true then \x, x else \x, x) (ty_arrow) --> true (ty_bool)
 *)
 (** [] *)
 
@@ -805,11 +867,12 @@ Definition manual_grade_for_stlc_variation3 : option (nat*string) := None.
     false, give a counterexample.
 
       - Determinism of [step]
-(* FILL IN HERE *)
+        remains true
       - Progress
-(* FILL IN HERE *)
+        remains true
       - Preservation
-(* FILL IN HERE *)
+        becomse false, 
+        (\x, y -> if x then y else y) true (Bool) -->  \y -> if true then y else y (Bool -> Bool)
 *)
 (** [] *)
 
@@ -829,11 +892,11 @@ Definition manual_grade_for_stlc_variation3 : option (nat*string) := None.
     false, give a counterexample.
 
       - Determinism of [step]
-(* FILL IN HERE *)
+        remains true
       - Progress
-(* FILL IN HERE *)
+        becomes false, true true (Bool) can't reduce, not value
       - Preservation
-(* FILL IN HERE *)
+        remains true
 *)
 (** [] *)
 
@@ -851,10 +914,11 @@ Definition manual_grade_for_stlc_variation3 : option (nat*string) := None.
     false, give a counterexample.
 
       - Determinism of [step]
-(* FILL IN HERE *)
+        remains true
       - Progress
-(* FILL IN HERE *)
+        becomes false, if (\x: Bool, t) then true else false
       - Preservation
+        remains true
 (* FILL IN HERE *)
 *)
 (** [] *)
@@ -948,9 +1012,18 @@ Coercion tm_const : nat >-> tm.
     Make sure Rocq accepts the whole file before submitting. *)
 
 (** **** Exercise: 5 stars, standard (STLCArith.subst) *)
-Fixpoint subst (x : string) (s : tm) (t : tm) : tm
-  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
-
+Fixpoint subst (x : string) (s : tm) (t : tm) : tm :=
+  match t with 
+  | tm_var y => if String.eqb x y then s else t
+  | tm_app f a => tm_app (subst x s f) (subst x s a)
+  | tm_abs y ty inner => if String.eqb x y then t else tm_abs y ty (subst x s inner)
+  | tm_const n => t
+  | tm_succ y => tm_succ (subst x s y)
+  | tm_pred y => tm_succ (subst x s y)
+  | tm_mult q p => tm_mult (subst x s q) (subst x s p)
+  | tm_if0 y th el => tm_if0 (subst x s y) (subst x s th) (subst x s el)
+  end
+where "'[' x ':=' s ']' t" := (subst x s t) (in custom stlc_tm).
 (** (You'll need to remove the period at the end of this
     definition and add
 
@@ -959,7 +1032,8 @@ Fixpoint subst (x : string) (s : tm) (t : tm) : tm
     when you fill it in.) *)
 
 Inductive value : tm -> Prop :=
-  (* FILL IN HERE *)
+  | v_abs : forall y ty inner, value (tm_abs y ty inner)
+  | v_const : forall n, value (tm_const n)
 .
 
 Hint Constructors value : core.
@@ -967,7 +1041,19 @@ Hint Constructors value : core.
 Reserved Notation "t '-->' t'" (at level 40).
 
 Inductive step : tm -> tm -> Prop :=
-  (* FILL IN HERE *)
+  | ST_App1 : forall f a f', step f f' -> step (tm_app f a) (tm_app f' a)
+  | ST_App2 : forall f a a', value f -> step a a' -> step (tm_app f a) (tm_app f a')
+  | ST_AppAbs : forall x ty inner a, step (tm_app (tm_abs x ty inner) a) (subst x a inner)
+  | ST_SuccInner : forall n n', step n n' -> step (tm_succ n) (tm_succ n')
+  | ST_SuccCal : forall n, step (tm_succ (tm_const n)) (tm_const (n + 1))
+  | ST_PredInner : forall n n', step n n' -> step (tm_pred n) (tm_pred n')
+  | ST_PredCal : forall n, step (tm_pred (tm_const n)) (n - 1)
+  | ST_Mult1 : forall q p q', step q q' -> step (tm_mult q p) (tm_mult q' p)
+  | ST_Mult2 : forall q p p', value q -> step p p' -> step (tm_mult q p) (tm_mult q p')
+  | ST_MultCal : forall q p, step (tm_mult (tm_const p) (tm_const q)) (tm_const (p * q))
+  | ST_If0If : forall co co' th el, step co co' -> step (tm_if0 co th el) (tm_if0 co' th el)
+  | ST_If0 : forall th el, step (tm_if0 (tm_const 0) th el) th
+  | ST_IfNot0 : forall n th el, step (tm_if0 (tm_const (S n)) th el) el
 where "t '-->' t'" := (step t t').
 
 Notation multistep := (multi step).
@@ -979,14 +1065,39 @@ Hint Constructors step : core.
 
 Example Nat_step_example : exists t,
 <{(\x: Nat, \y: Nat, x * y ) $(3) $(2) }> -->* t.
-Proof. (* FILL IN HERE *) Admitted.
+Proof. eauto. Qed.
 
 (* Typing *)
 
 Definition context := partial_map ty.
 
 Inductive has_type : context -> tm -> ty -> Prop :=
-  (* FILL IN HERE *)
+  | T_Var : forall Gamma x T1, 
+    Gamma x = Some T1 ->
+    <{ Gamma |-- x \in T1 }>
+  | T_Abs : forall Gamma x T1 t T2,
+    <{ x |-> T1 ; Gamma |-- t \in T2 }> ->
+    <{ Gamma |-- \x: T1, t \in T1 -> T2 }>
+  | T_App : forall Gamma f T1 T2 a,
+    <{ Gamma |-- f \in T1 -> T2 }> ->
+    <{ Gamma |-- a \in T1 }> ->
+    <{ Gamma |-- f a \in T2 }>
+  | T_Const : forall Gamma (n : nat), <{ Gamma |-- $(n) \in Nat }>
+  | T_Succ : forall Gamma n,
+    <{ Gamma |-- n \in Nat }> ->
+    <{ Gamma |-- succ n \in Nat }>
+  | T_Pred : forall Gamma n,
+    <{ Gamma |-- n \in Nat }> ->
+    <{ Gamma |-- pred n \in Nat }>
+  | T_Mult : forall Gamma p q,
+    <{ Gamma |-- p \in Nat }> ->
+    <{ Gamma |-- q \in Nat }> ->
+    <{ Gamma |-- p * q \in Nat }>
+  | T_If0 : forall Gamma cond th el T,
+    <{ Gamma |-- cond \in Nat }> ->
+    <{ Gamma |-- th \in T }> ->
+    <{ Gamma |-- el \in T }> ->
+    <{ Gamma |-- if0 cond then th else el  \in T }> 
 where "<{ Gamma '|--' t '\in' T }>" := (has_type Gamma t T).
 
 Hint Constructors has_type : core.
@@ -996,21 +1107,39 @@ Hint Constructors has_type : core.
 Example Nat_typing_example :
    <{ empty |-- ( \x: Nat, \y: Nat, x * y ) $(3) $(2) \in Nat }>.
 Proof.
-  (* FILL IN HERE *) Admitted.
-
+  eapply T_App. 
+  - eapply T_App.
+    + apply T_Abs. apply T_Abs. apply T_Mult. 
+      * apply T_Var. destruct (String.eqb y x) eqn:Eq.
+        -- apply eqb_eq in Eq. rewrite Eq. rewrite update_eq. reflexivity.
+        -- apply eqb_neq in Eq. rewrite (update_neq _ _ _ _ _ Eq). rewrite update_eq. reflexivity.
+      * eauto.
+    + eauto.
+  - eauto.
+Qed.
 (** [] *)
 
 (* ================================================================= *)
 (** ** The Technical Theorems *)
 
 (** The next lemmas are proved _exactly_ as before. *)
-
 (** **** Exercise: 4 stars, standard (STLCArith.weakening) *)
 Lemma weakening : forall Gamma Gamma' t T,
      includedin Gamma Gamma' ->
      <{ Gamma  |-- t \in T }> ->
      <{ Gamma' |-- t \in T }>.
-Proof. (* FILL IN HERE *) Admitted.
+Proof. 
+  intros Gamma Gamma' t t' H has_ty.
+  generalize dependent Gamma'.
+  induction has_ty; intros Gamma' H'; subst; try eauto.
+  constructor. 
+  apply IHhas_ty.
+  intros s v H''.
+  destruct (String.eqb x0 s) eqn:Eq.
+  - rewrite eqb_eq in Eq. subst. rewrite update_eq in *. assumption.
+  - rewrite eqb_neq in Eq. rewrite (update_neq _ _ _ _ _ Eq) in *. 
+    apply H'. rewrite (update_neq _ _ _ _ _ Eq) in H''. assumption.
+Qed.  
 
 (* FILL IN HERE *)
 
@@ -1018,13 +1147,48 @@ Proof. (* FILL IN HERE *) Admitted.
 
 (* Preservation *)
 (* Hint: You will need to define and prove the same helper lemmas we used before *)
+Lemma weakening_empty : forall Gamma t T,
+    <{ empty |-- t \in T }> ->
+    <{ Gamma  |-- t \in T }>.
+Proof.
+  intros Gamma t T.
+  apply weakening.
+  intros s v H. inversion H.
+Qed.
+Lemma substi_keep_ty : forall Gamma x v t U T ,
+  <{ x |-> U ; Gamma |-- t \in T }> ->
+  <{ empty |-- v \in U }> ->
+  <{ Gamma |-- [x:=v]t \in T }>.
+Proof.
+  intros Gamma x v t. 
+  generalize dependent Gamma. generalize dependent x. generalize dependent v.
+  induction t; intros v x0 Gamma U T H1 H2; try (simpl; inversion H1; eauto).
+  - simpl. destruct (eqb_spec x0 s); subst.
+    + inversion H1. subst. rewrite update_eq in H3. 
+      inversion H3. subst. apply weakening_empty. assumption.
+    + inversion H1. subst. rewrite (update_neq _ _ _ _ _ n) in H3.
+      constructor. assumption.
+  - simpl in *. inversion H1. subst. destruct (eqb_spec x0 s); subst.
+    + constructor. rewrite update_shadow in H6. assumption.
+    + constructor. eapply IHt.
+      * rewrite (update_permute _ _ _ _ _ _ n) in H6. apply H6.
+      * assumption.
+Qed.
 
 (** **** Exercise: 4 stars, standard (STLCArith.preservation) *)
 Theorem preservation : forall t t' T,
   <{ empty |-- t \in T }> ->
   t --> t'  ->
   <{ empty |-- t' \in T }>.
-Proof with eauto. (* FILL IN HERE *) Admitted.
+Proof with eauto. 
+  induction t; intros t' T H1 H2; try solve_by_invert.
+  - inversion H1. subst. inversion H2; subst; eauto.
+    inversion H4. subst. eapply substi_keep_ty; eauto.
+  - inversion H1. subst. inversion H2; eauto.
+  - inversion H1. subst. inversion H2; eauto.
+  - inversion H1. subst. inversion H2; eauto.
+  - inversion H1. subst. inversion H2; subst; eauto.
+Qed.
 
 (** [] *)
 
@@ -1034,9 +1198,30 @@ Proof with eauto. (* FILL IN HERE *) Admitted.
 Theorem progress : forall t T,
   <{ empty |-- t \in T }> ->
   value t \/ exists t', t --> t'.
-Proof with eauto. (* FILL IN HERE *) Admitted.
-(** [] *)
-
+Proof with eauto.
+  intros t. induction t; intros T H; inversion H; subst; try eauto; try solve_by_invert; subst.
+  - inversion H. subst. apply IHt1 in H3. apply IHt2 in H5. destruct H3; destruct H5.
+    + inversion H0; subst; try solve_by_invert. eauto.
+    + inversion H0; subst; try solve_by_invert. eauto.
+    + destruct H0. inversion H1; subst; try solve_by_invert; eauto.
+    + right. destruct H0. destruct H1. eauto.
+  - right. apply IHt in H2. destruct H2; eauto.
+    + inversion H0; eauto. subst. inversion H. subst. inversion H3.
+    + destruct H0. eauto.
+  - right. apply IHt in H2. destruct H2.
+    + inversion H0; eauto; subst. inversion H. inversion H3.
+    + destruct H0. eauto.
+  - right. apply IHt1 in H3 as H4. apply IHt2 in H5 as H6. destruct H4.
+    + inversion H0; subst; try solve_by_invert. destruct H6.
+      * inversion H1; subst; try solve_by_invert. eauto.
+      * destruct H1. eauto.
+    + destruct H0. destruct H6; try solve_by_invert; try eauto.
+  - apply IHt1 in H4 as H5.
+    destruct H5.
+    + inversion H0; subst; try solve_by_invert.
+      destruct n; eauto.
+    + right. destruct H0. eauto.
+Qed.
 End STLCArith.
 
 (* 2026-08-24 09:57 *)
