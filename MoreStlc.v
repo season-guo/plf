@@ -672,7 +672,13 @@ From PLF Require Import Stlc.
            else if (pred x)=0 then 0
            else 1 + (halve (pred (pred x)))
 
-    (* FILL IN HERE *)
+      halve =
+        fix
+        \f : Nat -> Nat,
+          \x: Nat,
+            if x=0 then 0
+            else if (pred x)=0 then 0
+            else 1 + (f (pred (pred x)))
 *)
 (** [] *)
 
@@ -1168,12 +1174,14 @@ Fixpoint subst (x : string) (s : tm) (t : tm) : tm :=
   (* Complete the following cases. *)
 
   (* pairs *)
-  (* FILL IN HERE *)
+  | <{(t1, t2)}> => <{([x:=s]t1, [x:=s]t2)}>
+  | <{t.fst}> => <{([x:=s]t).fst}>
+  | <{t.snd}> => <{([x:=s]t).snd}>
   (* let *)
-  (* FILL IN HERE *)
+  | <{let t = t1 in t2}> => 
+    if String.eqb x t then <{let t = [x:=s]t1 in t2}> else <{let t = [x:=s]t1 in [x:=s]t2}> 
   (* fix *)
-  (* FILL IN HERE *)
-  | _ => t  (* ... and delete this line when you finish the exercise *)
+  | <{fix t}> => <{fix [x:=s]t}>
   end
 
 where "'[' x ':=' s ']' t" := (subst x s t) (in custom stlc_tm) : stlc_scope.
@@ -1182,27 +1190,20 @@ where "'[' x ':=' s ']' t" := (subst x s t) (in custom stlc_tm) : stlc_scope.
 Example substeg1 :
   <{ [z:=$0] (let w = z in z) }> = <{ let w = $0 in $0 }>.
 Proof.
-(*
   reflexivity.
-*)
-(* FILL IN HERE *) Admitted.
+Qed.
 
 Example substeg2 :
   <{ [z:=$0] (let w = z in w) }> = <{ let w = $0 in w }>.
 Proof.
-(*
   reflexivity.
-*)
-(* FILL IN HERE *) Admitted.
+Qed.
 
 Example substeg3 :
   <{ [z:=$0] (let y = succ $0 in z) }> = <{ let y = succ $0 in $0 }>.
 Proof.
-(*
   reflexivity.
-*)
-(* FILL IN HERE *) Admitted.
-
+Qed.
 (** [] *)
 
 (* ----------------------------------------------------------------- *)
@@ -1322,11 +1323,29 @@ Inductive step : tm -> tm -> Prop :=
   (* Add rules for the following extensions. *)
 
   (* pairs *)
-  (* FILL IN HERE *)
+  | ST_Pair1 : forall t1 t1' t2,
+    t1 --> t1' -> <{(t1, t2)}> --> <{(t1', t2)}>
+  | ST_Pair2 : forall v1 t2 t2',
+    value v1 -> t2 --> t2' -> <{(v1, t2)}> --> <{(v1, t2')}>
+  | ST_Fst1 : forall t1 t1',
+    t1 --> t1' -> <{t1.fst}> --> <{t1'.fst}>
+  | ST_FstPair : forall v1 v2,
+    value v1 -> value v2 -> <{(v1, v2).fst}> --> v1
+  | ST_Snd1 : forall t1 t1',
+    t1 --> t1' -> <{t1.snd}> --> <{t1'.snd}>
+  | ST_SndPair : forall v1 v2,
+    value v1 -> value v2 -> <{(v1, v2).snd}> --> v2
   (* let *)
-  (* FILL IN HERE *)
+  | ST_Let1 : forall x t1 t1' t2,
+    t1 --> t1' ->
+    <{let x = t1 in t2}> --> <{let x = t1' in t2}>
+  | ST_LetValue : forall x v1 t2,
+    value v1 -> <{let x = v1 in t2}> --> <{[x:=v1]t2}>
   (* fix *)
-  (* FILL IN HERE *)
+  | ST_Fix1 : forall t t',
+    t --> t' -> <{fix t}> --> <{fix t'}>
+  | ST_FixAbs : forall x ty t,
+    <{fix (\x: ty, t)}> --> <{[x:=fix (\x: ty, t)]t}>
 
   where "t '-->' t'" := (step t t').
 
@@ -1418,11 +1437,21 @@ Inductive has_type : context -> tm -> ty -> Prop :=
   (* Add rules for the following extensions. *)
 
   (* pairs *)
-  (* FILL IN HERE *)
+  | T_Pair : forall Gamma t1 t2 T1 T2,
+    <{ Gamma |-- t1 \in T1 }> -> <{ Gamma |-- t2 \in T2 }> ->
+    <{ Gamma |-- (t1, t2) \in T1 * T2 }>
+  | T_Fst : forall Gamma t T1 T2,
+    <{ Gamma |-- t \in T1 * T2 }> -> <{ Gamma |-- t.fst \in T1 }>
+  | T_Snd : forall Gamma t T1 T2,
+    <{ Gamma |-- t \in T1 * T2 }> -> <{ Gamma |-- t.snd \in T2 }>
   (* let *)
-  (* FILL IN HERE *)
+  | T_Let : forall Gamma x t1 t2 T1 T2,
+    <{ x |-> T1 ; Gamma |-- t2 \in T2 }> -> <{ Gamma |-- t1 \in T1 }> ->
+    <{ Gamma |-- let x = t1 in t2 \in T2 }>
   (* fix *)
-  (* FILL IN HERE *)
+  | T_Fix : forall Gamma t T,
+    <{ Gamma |-- t \in T -> T }> ->
+    <{ Gamma |-- fix t \in T }>
 
 where "<{ Gamma '|--' t '\in' T }>" := (has_type Gamma t T).
 
@@ -1519,15 +1548,13 @@ Proof.
      to increase the max search depth of [auto] from the
      default 5 to 10. *)
   auto 10.
-(* FILL IN HERE *) Admitted.
+Qed.
 
 Example reduces :
   tm_test -->* 5.
 Proof.
-(*
   unfold tm_test. normalize.
-*)
-(* FILL IN HERE *) Admitted.
+Qed.
 
 End Numtest.
 
@@ -1541,15 +1568,13 @@ Definition tm_test :=
 
 Example typechecks :
   <{ empty |-- tm_test \in Nat }>.
-Proof. unfold tm_test. eauto. (* FILL IN HERE *) Admitted.
+Proof. unfold tm_test. eauto. Qed.
 
 Example reduces :
   tm_test -->* 6.
 Proof.
-(*
   unfold tm_test. normalize.
-*)
-(* FILL IN HERE *) Admitted.
+Qed.
 
 End ProdTest.
 
@@ -1564,16 +1589,13 @@ Definition tm_test :=
 
 Example typechecks :
   <{ empty |-- tm_test \in Nat }>.
-Proof. unfold tm_test. eauto.
-(* FILL IN HERE *) Admitted.
+Proof. unfold tm_test. eauto. Qed.
 
 Example reduces :
   tm_test -->* 6.
 Proof.
-(*
   unfold tm_test. normalize.
-*)
-(* FILL IN HERE *) Admitted.
+Qed.
 
 End LetTest.
 
@@ -1585,16 +1607,13 @@ Definition tm_test :=
 
 Example typechecks :
   <{ empty |-- tm_test \in Nat }>.
-Proof. unfold tm_test. eauto.
-(* FILL IN HERE *) Admitted.
+Proof. unfold tm_test. eauto. Qed.
 
 Example reduces :
   tm_test -->* 6.
 Proof.
-(*
   unfold tm_test. normalize.
-*)
-(* FILL IN HERE *) Admitted.
+Qed.
 
 End LetTest1.
 
@@ -1610,15 +1629,13 @@ Definition tm_test :=
 
 Example typechecks :
   <{ empty |-- tm_test \in Nat }>.
-Proof. unfold tm_test. eauto. (* FILL IN HERE *) Admitted.
+Proof. unfold tm_test. eauto. Qed.
 
 Example reduces :
   tm_test -->* 5.
 Proof.
-(*
   unfold tm_test. normalize.
-*)
-(* FILL IN HERE *) Admitted.
+Qed.
 
 End Sumtest1.
 
@@ -1641,15 +1658,13 @@ Definition tm_test :=
 
 Example typechecks :
   <{ empty |-- tm_test \in Nat * Nat }>.
-Proof. unfold tm_test. eauto 10. (* FILL IN HERE *) Admitted.
+Proof. unfold tm_test. eauto 10. Qed.
 
 Example reduces :
   tm_test -->* <{ ($5, $0) }>.
 Proof.
-(*
   unfold tm_test. normalize.
-*)
-(* FILL IN HERE *) Admitted.
+Qed.
 
 End Sumtest2.
 
@@ -1671,15 +1686,13 @@ Definition tm_test :=
 
 Example typechecks :
   <{ empty |-- tm_test \in Nat }>.
-Proof. unfold tm_test. eauto. (* FILL IN HERE *) Admitted.
+Proof. unfold tm_test. eauto. Qed.
 
 Example reduces :
   tm_test -->* 25.
 Proof.
-(*
   unfold tm_test. normalize.
-*)
-(* FILL IN HERE *) Admitted.
+Qed.
 
 End ListTest.
 
@@ -1699,15 +1712,13 @@ Definition fact :=
 
 Example typechecks :
   <{ empty |-- fact \in Nat -> Nat }>.
-Proof. unfold fact. auto 10. (* FILL IN HERE *) Admitted.
+Proof. unfold fact. auto 10. Qed.
 
 Example reduces :
   <{ fact $4 }> -->* 24.
 Proof.
-(*
   unfold fact. normalize.
-*)
-(* FILL IN HERE *) Admitted.
+Qed.
 
 End FixTest1.
 
@@ -1725,16 +1736,14 @@ Definition map :=
 Example typechecks :
   <{ empty |-- map \in
      (Nat -> Nat) -> (List Nat) -> (List Nat) }>.
-Proof. unfold map. auto 10. (* FILL IN HERE *) Admitted.
+Proof. unfold map. auto 10. Qed.
 
 Example reduces :
   <{ map (\a:Nat, succ a) ($1 :: $2 :: (nil Nat)) }>
   -->* <{ $2 :: $3 :: (nil Nat) }>.
 Proof.
-(*
   unfold map. normalize.
-*)
-(* FILL IN HERE *) Admitted.
+Qed.
 
 End FixTest2.
 
@@ -1751,24 +1760,20 @@ Definition equal :=
 
 Example typechecks :
  <{ empty |-- equal \in Nat -> Nat -> Nat }>.
-Proof. unfold equal. auto 10. (* FILL IN HERE *) Admitted.
+Proof. unfold equal. auto 10. Qed.
 
 Example reduces :
   <{ equal $4 $4 }> -->* 1.
 Proof.
-(*
   unfold equal. normalize.
-*)
-(* FILL IN HERE *) Admitted.
+Qed.
 (* GRADE_THEOREM 0.25: reduces *)
 
 Example reduces2 :
   <{ equal $4 $5 }> -->* 0.
 Proof.
-(*
   unfold equal. normalize.
-*)
-(* FILL IN HERE *) Admitted.
+Qed.
 (* GRADE_THEOREM 0.25: reduces2 *)
 
 End FixTest3.
@@ -1787,15 +1792,13 @@ Definition eotest :=
 
 Example typechecks :
   <{ empty |-- eotest \in Nat * Nat }>.
-Proof. unfold eotest. eauto 30. (* FILL IN HERE *) Admitted.
+Proof. unfold eotest. eauto 30. Qed.
 
 Example reduces :
   eotest -->* <{ ($0, $1) }>.
 Proof.
-(*
   unfold eotest. eauto 10. normalize.
-*)
-(* FILL IN HERE *) Admitted.
+Qed.
 
 End FixTest4.
 End Examples.
@@ -1963,13 +1966,22 @@ Proof with eauto.
   (* Complete the proof. *)
 
   (* pairs *)
-  (* FILL IN HERE *)
+  - destruct IHHt1... 
+    + destruct IHHt2... right. destruct H0. eexists. apply ST_Pair2; eauto.
+    + destruct H...
+  - right. destruct IHHt...
+    + inversion H; try solve_by_inverts 2. eauto.
+    + destruct H. eauto.
+  - right. destruct IHHt...
+    + inversion H; subst; try solve_by_invert 2; eauto.
+    + destruct H. eauto.
   (* let *)
-  (* FILL IN HERE *)
+  - right. destruct IHHt2... destruct H. eauto.
   (* fix *)
-  (* FILL IN HERE *)
-(* FILL IN HERE *) Admitted.
-
+  - right. destruct IHHt...
+    + inversion H; try solve_by_inverts 2; eauto.
+    + destruct H. eauto.
+Qed.
 (** [] *)
 
 (* ================================================================= *)
@@ -2078,10 +2090,12 @@ Proof with eauto.
         rewrite (update_permute _ _ _ _ _ _ n0) in H9.
         rewrite (update_permute _ _ _ _ _ _ n) in H9.
         assumption.
-
-  (* Complete the proof. *)
-
-  (* FILL IN HERE *) Admitted.
+  - destruct (eqb_spec x s).
+    + subst. rewrite update_shadow in H5. eauto.
+    + eapply T_Let. apply IHt2.
+      * rewrite update_permute in H5...
+      * apply IHt1... 
+Qed.
 
 (** [] *)
 
@@ -2123,16 +2137,14 @@ Proof with eauto.
       apply substitution_preserves_typing with <{{List T1}}>...
       apply substitution_preserves_typing with T1...
 
-  (* Complete the proof. *)
-
   (* fst and snd *)
-  (* FILL IN HERE *)
+  - Set Printing All. inversion HT. subst. eauto.
+  - inversion HT. subst. eauto.
   (* let *)
-  (* FILL IN HERE *)
+  - eapply substitution_preserves_typing...
   (* fix *)
-  (* FILL IN HERE *)
-(* FILL IN HERE *) Admitted.
-
+  - eapply substitution_preserves_typing... inversion HT. subst. apply H1.
+Qed.
 (** [] *)
 
 End STLCExtended.
